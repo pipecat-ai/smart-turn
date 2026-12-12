@@ -98,6 +98,41 @@ If additional speech is detected from the user before Smart Turn has finished ex
 Note that audio from previous turns does not need to be included. 
 
 
+## Evaluate annotated pauses on CPU
+
+Use `benchmark_pauses.py` to measure premature completions during speech and
+detection delay at true turn ends. This is useful for cases such as pauses
+between groups of spoken digits ([#47](https://github.com/pipecat-ai/smart-turn/issues/47)).
+The benchmark uses recorded audio with known pause boundaries.
+
+```sh
+python -m pip install numpy scipy onnxruntime transformers
+python benchmark_pauses.py pauses.csv --model smart-turn-v3.2-cpu.onnx
+```
+
+Supply mono PCM16 WAV files at 8 or 16 kHz and a CSV with one row per pause.
+Audio paths are relative to the CSV. Each recording should start at the
+beginning of the current turn. Times are milliseconds from the start of the
+recording. For `mid_turn`, the pause ends when speech resumes. For
+`end_of_turn`, use the end of the recorded silence.
+
+```csv
+audio,language,kind,pause_start_ms,pause_end_ms
+example-hi.wav,hi,mid_turn,1400,2040
+example-en.wav,en-IN,end_of_turn,2800,4800
+```
+
+By default the first probe is 200 ms into the pause, with subsequent probes every
+100 ms up to 2 seconds or the annotated pause end. These settings can be changed
+with `--first-probe-ms`, `--step-ms`, and `--max-wait-ms`. Shorter pauses
+than the first probe are reported as invalid annotations. At each probe, the
+model sees only the audio available up to that point.
+
+The JSON report includes overall and per-language counts for mid-turn cutoffs
+and detected true endings. Median end delay is measured from the start of
+silence and covers detected endings only. These results measure model behavior
+at fixed probe times, before live VAD, transport, or inference latency.
+
 ## Project goals
 
 The current version of this model is based on the Whisper Tiny backbone. More on model architecture below.
